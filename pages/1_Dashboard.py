@@ -13,6 +13,7 @@ import io
 from edflow.kpis import compute_all
 from edflow.occupancy import compute_occupancy
 from edflow.schema import FIELDS
+from edflow.context import compute_context
 
 @st.cache_data(show_spinner=False)
 def cached_kpis(df_hash, df):
@@ -21,6 +22,10 @@ def cached_kpis(df_hash, df):
 @st.cache_data(show_spinner=False)
 def cached_occupancy(df_hash, df):
     return compute_occupancy(df)
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def cached_context(postal_code, province, radius_km):
+    return compute_context(postal_code, province, radius_km)
 
 st.set_page_config(page_title="EDflow — Dashboard", page_icon="🏥", layout="wide")
 
@@ -308,6 +313,8 @@ with st.sidebar:
         st.rerun()
 
     st.markdown("---")
+    if st.button("⚙️ Facility Settings", use_container_width=True):
+        st.switch_page("pages/3_Settings.py")
     if st.button("← Upload New File", use_container_width=True):
         for k in ["edflow_df", "edflow_qc", "edflow_is_demo"]:
             st.session_state.pop(k, None)
@@ -448,12 +455,13 @@ k6.metric("Admission Rate",
 st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 
 # ── Tabs ──────────────────────────────────────────────────────────────────────
-tab1, tab2, tab3, tab4, tab5 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "LOS Statistics",
     "Flow Metrics",
     "Occupancy & Queues",
     "Volume Patterns",
     "Benchmarks",
+    "Neighbourhood Context",
 ])
 
 
@@ -1098,3 +1106,175 @@ with tab5:
                     **_chart_layout(margin=dict(t=20, b=20, l=0, r=60)),
                 )
                 st.plotly_chart(fig, use_container_width=True)
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# TAB 6 — NEIGHBOURHOOD CONTEXT
+# ════════════════════════════════════════════════════════════════════════════════
+with tab6:
+    st.markdown(
+        "<div style='font-size:1rem;font-weight:700;color:#003865;"
+        "padding:6px 0 2px;border-bottom:2px solid #009CBD;margin-bottom:12px'>"
+        "Neighbourhood Context</div>",
+        unsafe_allow_html=True,
+    )
+
+    cfg = st.session_state.get("edflow_config", {})
+
+    if not cfg.get("postal_code"):
+        st.info(
+            "No facility location configured. "
+            "Go to **⚙️ Facility Settings** (sidebar) to enter your ED's postal code."
+        )
+        if st.button("⚙️ Go to Settings", key="ctx_settings_btn"):
+            st.switch_page("pages/3_Settings.py")
+    else:
+        postal_code    = cfg["postal_code"]
+        province       = cfg.get("province", "Manitoba")
+        ed_name        = cfg.get("ed_name", postal_code)
+        default_radius = float(cfg.get("default_radius_km", 5))
+
+        radius_km = st.slider(
+            "Neighbourhood radius (km)",
+            min_value=1, max_value=25,
+            value=int(default_radius), step=1,
+            help="Radius around the ED used to count nearby healthcare facilities",
+            key="ctx_radius",
+        )
+
+        st.caption(
+            f"Facility: **{ed_name}** &nbsp;·&nbsp; "
+            f"Postal code: **{postal_code}** &nbsp;·&nbsp; "
+            f"Province: **{province}** &nbsp;·&nbsp; "
+            f"Radius: **{radius_km} km**",
+            unsafe_allow_html=True,
+        )
+
+        with st.spinner("Fetching neighbourhood data…"):
+            ctx = cached_context(postal_code, province, float(radius_km))
+
+        loc  = ctx.get("location", {})
+        fac  = ctx.get("facilities", {})
+        demo = ctx.get("demographics", {})
+
+        if "error" in loc:
+            st.error(
+                f"Could not geocode **{postal_code}**: {loc['error']}. "
+                "Check the postal code in Settings."
+            )
+        else:
+            # ── Demographics ──────────────────────────────────────────────────
+            st.markdown(
+                "<div style='font-size:0.85rem;font-weight:700;color:#003865;"
+                "margin:4px 0 8px;padding-bottom:3px;border-bottom:1px solid #E8EDF2'>"
+                "Census Demographics — Municipality (Statistics Canada 2021)</div>",
+                unsafe_allow_html=True,
+            )
+            if "error" in demo:
+                st.warning(f"Demographics unavailable: {demo['error']}")
+            else:
+                d1, d2, d3, d4 = st.columns(4)
+                pop = demo.get("total_population")
+                d1.metric("Total Population",   f"{pop:,}" if pop else "—")
+                d2.metric("Median Age",         f"{demo.get('median_age', '—')} yrs")
+                d3.metric("Seniors (65+)",
+                          f"{demo.get('pct_seniors', '—')}%" if demo.get('pct_seniors') else "—",
+                          delta=f"{demo.get('n_seniors', 0):,} people" if demo.get('n_seniors') else None,
+                          delta_color="off")
+                d4.metric("Children (0–14)",
+                          f"{demo.get('pct_children', '—')}%" if demo.get('pct_children') else "—",
+                          delta=f"{demo.get('n_children', 0):,} people" if demo.get('n_children') else None,
+                          delta_color="off")
+                st.caption(demo.get("source", ""))
+
+            st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+
+            # ── Facility counts ───────────────────────────────────────────────
+            st.markdown(
+                f"<div style='font-size:0.85rem;font-weight:700;color:#003865;"
+                f"margin:4px 0 8px;padding-bottom:3px;border-bottom:1px solid #E8EDF2'>"
+                f"Nearby Healthcare Facilities — within {radius_km} km "
+                f"(OpenStreetMap)</div>",
+                unsafe_allow_html=True,
+            )
+            FACILITY_LABELS = {
+                "urgent_care":      ("Urgent Care / Clinics", CIHI_TEAL),
+                "ltc_nursing_home": ("LTC / Nursing Homes",   CIHI_PURPLE),
+                "family_doctor":    ("Family Doctors",        CIHI_GREEN),
+                "pharmacy":         ("Pharmacies",            CIHI_GOLD),
+                "hospital":         ("Other Hospitals",       CIHI_NAVY),
+            }
+            if "error" in fac:
+                st.warning(f"Facility data unavailable: {fac['error']}")
+            else:
+                counts = fac.get("counts", {})
+                f1, f2, f3, f4, f5 = st.columns(5)
+                for col_widget, (key, (label, color)) in zip(
+                    [f1, f2, f3, f4, f5], FACILITY_LABELS.items()
+                ):
+                    count = counts.get(key, 0)
+                    col_widget.markdown(
+                        f"<div style='background:#fff;border:1px solid #e0e4ea;"
+                        f"border-top:3px solid {color};border-radius:6px;"
+                        f"padding:14px 16px;text-align:center;"
+                        f"box-shadow:0 1px 4px rgba(0,0,0,0.05)'>"
+                        f"<div style='font-size:0.65rem;font-weight:700;"
+                        f"letter-spacing:0.05em;text-transform:uppercase;"
+                        f"color:#767676;margin-bottom:6px'>{label}</div>"
+                        f"<div style='font-size:2rem;font-weight:800;"
+                        f"color:{color};line-height:1'>{count}</div>"
+                        f"<div style='font-size:0.65rem;color:#9ca3af;margin-top:4px'>"
+                        f"within {radius_km} km</div>"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+
+            # ── Map ───────────────────────────────────────────────────────────
+            facilities_list = fac.get("facilities", [])
+            if facilities_list:
+                st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
+                st.markdown(
+                    "<div style='font-size:0.85rem;font-weight:700;color:#003865;"
+                    "margin:4px 0 8px;padding-bottom:3px;border-bottom:1px solid #E8EDF2'>"
+                    "Facility Map</div>",
+                    unsafe_allow_html=True,
+                )
+                MAP_LABELS = {k: v[0] for k, v in FACILITY_LABELS.items()}
+                fac_df = pd.DataFrame(facilities_list)
+                fac_df["type_label"] = fac_df["category"].map(MAP_LABELS).fillna("Other")
+                ed_row = pd.DataFrame([{
+                    "name": ed_name, "category": "_ed",
+                    "lat": loc["lat"], "lng": loc["lng"],
+                    "type_label": "This ED",
+                }])
+                plot_df = pd.concat([ed_row, fac_df], ignore_index=True)
+
+                fig_map = px.scatter_mapbox(
+                    plot_df, lat="lat", lon="lng",
+                    color="type_label", hover_name="name",
+                    color_discrete_map={
+                        "This ED":               CIHI_RED,
+                        "Urgent Care / Clinics": CIHI_TEAL,
+                        "LTC / Nursing Homes":   CIHI_PURPLE,
+                        "Family Doctors":        CIHI_GREEN,
+                        "Pharmacies":            CIHI_GOLD,
+                        "Other Hospitals":       CIHI_NAVY,
+                    },
+                    zoom=11, height=460,
+                    mapbox_style="carto-positron",
+                )
+                fig_map.update_layout(
+                    margin=dict(t=0, b=0, l=0, r=0),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.01,
+                                font=dict(size=11)),
+                )
+                st.plotly_chart(fig_map, use_container_width=True)
+
+            st.markdown(
+                "<div style='font-size:0.68rem;color:#9ca3af;margin-top:8px'>"
+                "Demographics: Statistics Canada, Census 2021. &nbsp;"
+                "Facility locations: OpenStreetMap contributors (ODbL). &nbsp;"
+                "Geocoding: Nominatim / OpenStreetMap."
+                "</div>",
+                unsafe_allow_html=True,
+            )

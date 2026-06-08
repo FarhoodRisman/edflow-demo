@@ -1,0 +1,391 @@
+"""
+edflow/context.py
+Neighbourhood context data for an Emergency Department.
+
+Three data sources — all free, no API keys:
+  1. Nominatim (OpenStreetMap)   — postal code → lat/lng
+  2. Overpass API (OpenStreetMap) — nearby facility counts
+  3. Statistics Canada REST API  — census demographics for the municipality
+
+Public-use rate limits respected: Nominatim 1 req/s, Overpass 1 req/2s,
+StatsCan no stated limit (cached aggressively).
+"""
+
+import httpx
+import json
+import time
+from pathlib import Path
+
+# ── Constants ─────────────────────────────────────────────────────────────────
+
+NOMINATIM_SEARCH  = "https://nominatim.openstreetmap.org/search"
+NOMINATIM_REVERSE = "https://nominatim.openstreetmap.org/reverse"
+OVERPASS_API      = "https://overpass-api.de/api/interpreter"
+STATCAN_GEO_API   = "https://www12.statcan.gc.ca/rest/census-recensement/CR2021geo.json"
+
+HEADERS = {"User-Agent": "EDflow-dashboard/1.0 (emergency-department-analytics)"}
+
+# OSM amenity tags → readable facility categories
+FACILITY_QUERIES = {
+    "urgent_care": [
+        '["amenity"="clinic"]',
+        '["healthcare"="clinic"]',
+        '["amenity"="urgent_care"]',
+        '["healthcare"="urgent_care"]',
+    ],
+    "ltc_nursing_home": [
+        '["amenity"="nursing_home"]',
+        '["social_facility"="nursing_home"]',
+        '["healthcare"="nursing_home"]',
+        '["amenity"="social_facility"]["social_facility"="nursing_home"]',
+    ],
+    "family_doctor": [
+        '["amenity"="doctors"]',
+        '["healthcare"="doctor"]',
+    ],
+    "pharmacy": [
+        '["amenity"="pharmacy"]',
+        '["healthcare"="pharmacy"]',
+    ],
+    "hospital": [
+        '["amenity"="hospital"]',
+        '["healthcare"="hospital"]',
+    ],
+}
+
+PROVINCE_CODES = {
+    "Alberta":              "48",
+    "British Columbia":     "59",
+    "Manitoba":             "46",
+    "New Brunswick":        "13",
+    "Newfoundland":         "10",
+    "Nova Scotia":          "12",
+    "Northwest Territories":"61",
+    "Nunavut":              "62",
+    "Ontario":              "35",
+    "Prince Edward Island": "11",
+    "Quebec":               "24",
+    "Saskatchewan":         "47",
+    "Yukon":                "60",
+}
+
+
+# ── 1. GEOCODING ──────────────────────────────────────────────────────────────
+
+def geocode_postal_code(postal_code: str) -> dict | None:
+    """
+    Convert a Canadian postal code to lat/lng and place name.
+    Returns: {"lat": float, "lng": float, "display_name": str} or None.
+    """
+    pc = postal_code.replace(" ", "").upper()
+    # Nominatim works better with a space between FSA and LDU
+    formatted = f"{pc[:3]} {pc[3:]}" if len(pc) == 6 else pc
+
+    try:
+        resp = httpx.get(
+            NOMINATIM_SEARCH,
+            params={
+                "q": f"{formatted}, Canada",
+                "format": "json",
+                "limit": 1,
+                "addressdetails": 1,
+                "countrycodes": "ca",
+            },
+            headers=HEADERS,
+            timeout=10,
+        )
+        resp.raise_for_status()
+        results = resp.json()
+        if not results:
+            return None
+        r = results[0]
+        return {
+            "lat":          float(r["lat"]),
+            "lng":          float(r["lon"]),
+            "display_name": r.get("display_name", ""),
+            "city":         (r.get("address") or {}).get("city")
+                            or (r.get("address") or {}).get("town")
+                            or (r.get("address") or {}).get("village", ""),
+        }
+    except Exception:
+        return None
+
+
+# ── 2. FACILITY COUNTS (OVERPASS) ─────────────────────────────────────────────
+
+def _build_overpass_query(lat: float, lng: float, radius_m: int) -> str:
+    """Build Overpass QL query for healthcare facilities within radius."""
+    parts = []
+    for tags in FACILITY_QUERIES.values():
+        for tag in tags:
+            parts.append(f'node{tag}(around:{radius_m},{lat},{lng});')
+            parts.append(f'way{tag}(around:{radius_m},{lat},{lng});')
+    inner = "\n  ".join(parts)
+    return f"[out:json][timeout:30];\n(\n  {inner}\n);\nout center;"
+
+
+def _classify_element(el: dict) -> str | None:
+    """Map a single OSM element to a facility category."""
+    tags = el.get("tags", {})
+    amenity    = tags.get("amenity", "")
+    healthcare = tags.get("healthcare", "")
+    social_fac = tags.get("social_facility", "")
+
+    if amenity == "hospital" or healthcare == "hospital":
+        return "hospital"
+    if amenity in ("nursing_home", "social_facility") or \
+       healthcare == "nursing_home" or social_fac == "nursing_home":
+        return "ltc_nursing_home"
+    if amenity in ("clinic", "urgent_care") or \
+       healthcare in ("clinic", "urgent_care"):
+        return "urgent_care"
+    if amenity == "doctors" or healthcare == "doctor":
+        return "family_doctor"
+    if amenity == "pharmacy" or healthcare == "pharmacy":
+        return "pharmacy"
+    return None
+
+
+def get_nearby_facilities(lat: float, lng: float,
+                          radius_km: float = 5.0) -> dict:
+    """
+    Count OSM-tagged healthcare facilities within radius_km of (lat, lng).
+    Returns counts per category + a list of named facilities for the map.
+    """
+    radius_m = int(radius_km * 1000)
+    query    = _build_overpass_query(lat, lng, radius_m)
+
+    try:
+        time.sleep(0.5)   # polite rate-limit
+        resp = httpx.post(
+            OVERPASS_API,
+            data={"data": query},
+            headers=HEADERS,
+            timeout=45,
+        )
+        resp.raise_for_status()
+        elements = resp.json().get("elements", [])
+    except Exception as exc:
+        return {"error": str(exc), "counts": {}, "facilities": []}
+
+    counts: dict[str, int] = {k: 0 for k in FACILITY_QUERIES}
+    seen_ids: set = set()
+    facilities: list[dict] = []
+
+    for el in elements:
+        uid = (el["type"], el["id"])
+        if uid in seen_ids:
+            continue
+        seen_ids.add(uid)
+
+        cat = _classify_element(el)
+        if cat is None:
+            continue
+
+        counts[cat] = counts.get(cat, 0) + 1
+
+        # Extract coordinates (nodes have lat/lon, ways have center)
+        if el["type"] == "node":
+            elat, elng = el.get("lat"), el.get("lon")
+        else:
+            center = el.get("center", {})
+            elat, elng = center.get("lat"), center.get("lon")
+
+        name = el.get("tags", {}).get("name", "")
+        if elat and elng:
+            facilities.append({
+                "name":     name or cat.replace("_", " ").title(),
+                "category": cat,
+                "lat":      elat,
+                "lng":      elng,
+            })
+
+    return {"counts": counts, "facilities": facilities}
+
+
+# ── 3. STATISTICS CANADA CENSUS DEMOGRAPHICS ──────────────────────────────────
+
+def _find_csd_dguid(province_code: str, city_name: str) -> str | None:
+    """
+    Search Statistics Canada 2021 Census geography API for the CSD
+    (Census Subdivision) matching the city name in the given province.
+    Returns the DGUID string or None.
+    """
+    try:
+        resp = httpx.get(
+            STATCAN_GEO_API,
+            params={"lang": "E", "geos": "CSD", "cpt": province_code},
+            headers=HEADERS,
+            timeout=20,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+    except Exception:
+        return None
+
+    features = data.get("features") or data.get("DATA") or []
+
+    # Normalise: accept both GeoJSON features and plain arrays
+    candidates = []
+    for item in features:
+        if isinstance(item, dict):
+            props = item.get("properties") or item
+            geo_name = props.get("GEO_NAME") or props.get("name") or ""
+            dguid    = props.get("DGUID") or props.get("dguid") or ""
+        elif isinstance(item, (list, tuple)) and len(item) >= 2:
+            geo_name = str(item[1])
+            dguid    = str(item[0])
+        else:
+            continue
+        candidates.append((geo_name, dguid))
+
+    # Exact match first, then prefix match
+    city_lower = city_name.lower().strip()
+    for name, dguid in candidates:
+        if name.lower().strip() == city_lower:
+            return dguid
+    for name, dguid in candidates:
+        if city_lower in name.lower() or name.lower() in city_lower:
+            return dguid
+    return None
+
+
+def _fetch_census_profile(dguid: str) -> dict | None:
+    """
+    Fetch 2021 Census Profile data for a DGUID.
+    Returns a dict of characteristic label → value.
+    """
+    try:
+        resp = httpx.get(
+            STATCAN_GEO_API,
+            params={"lang": "E", "topic": "1", "stat": "0", "dguid": dguid},
+            headers=HEADERS,
+            timeout=20,
+        )
+        resp.raise_for_status()
+        return resp.json()
+    except Exception:
+        return None
+
+
+def _parse_demographics(raw: dict) -> dict:
+    """
+    Extract key demographic indicators from Census Profile JSON.
+    Returns a clean dict with standardised keys.
+    """
+    result = {}
+
+    # The Census Profile returns rows as nested DATA arrays.
+    # Row structure varies; we look for characteristic labels by keyword.
+    rows = raw.get("DATA") or raw.get("rows") or raw.get("features") or []
+
+    def _find_value(keyword: str, rows) -> float | None:
+        kw = keyword.lower()
+        for row in rows:
+            if isinstance(row, (list, tuple)) and len(row) >= 3:
+                label = str(row[1]).lower()
+                val   = row[2]
+            elif isinstance(row, dict):
+                label = str(row.get("CHAR_NAME_E", "") or row.get("label", "")).lower()
+                val   = row.get("OBS_VALUE") or row.get("value")
+            else:
+                continue
+            if kw in label:
+                try:
+                    return float(str(val).replace(",", ""))
+                except (TypeError, ValueError):
+                    pass
+        return None
+
+    total_pop  = _find_value("total - age groups and average age",  rows) \
+                 or _find_value("total population",                  rows) \
+                 or _find_value("population, 2021",                  rows)
+    median_age = _find_value("median age of the population",        rows) \
+                 or _find_value("median age",                        rows)
+    seniors    = _find_value("65 years and over",                   rows)
+    children   = _find_value("0 to 14 years",                      rows)
+
+    if total_pop:
+        result["total_population"] = int(total_pop)
+    if median_age:
+        result["median_age"] = round(median_age, 1)
+    if seniors and total_pop:
+        result["pct_seniors"] = round(seniors / total_pop * 100, 1)
+        result["n_seniors"]   = int(seniors)
+    if children and total_pop:
+        result["pct_children"] = round(children / total_pop * 100, 1)
+        result["n_children"]   = int(children)
+
+    return result
+
+
+def get_census_demographics(lat: float, lng: float,
+                             city: str, province: str) -> dict:
+    """
+    Fetch 2021 Census demographics for the municipality containing (lat, lng).
+    Returns: {total_population, median_age, pct_seniors, pct_children, ...}
+    or {"error": "..."} if unavailable.
+    """
+    prov_code = PROVINCE_CODES.get(province)
+    if not prov_code:
+        return {"error": f"Province '{province}' not in lookup table."}
+
+    dguid = _find_csd_dguid(prov_code, city)
+    if not dguid:
+        return {"error": f"Could not find Census Subdivision for '{city}', {province}."}
+
+    raw = _fetch_census_profile(dguid)
+    if not raw:
+        return {"error": "Statistics Canada API did not return data."}
+
+    parsed = _parse_demographics(raw)
+    if not parsed:
+        return {
+            "error": "Could not parse Census Profile response.",
+            "dguid": dguid,
+        }
+
+    parsed["dguid"] = dguid
+    parsed["source"] = "Statistics Canada, Census 2021"
+    return parsed
+
+
+# ── 4. MAIN ENTRY POINT ───────────────────────────────────────────────────────
+
+def compute_context(postal_code: str, province: str,
+                    radius_km: float = 5.0) -> dict:
+    """
+    Full neighbourhood context for an ED postal code.
+
+    Returns:
+    {
+      "location":    {lat, lng, display_name, city}   or {"error": ...}
+      "facilities":  {counts: {...}, facilities: [...]} or {"error": ...}
+      "demographics":{total_population, median_age, ...} or {"error": ...}
+      "radius_km":   float
+      "postal_code": str
+    }
+    """
+    result: dict = {
+        "postal_code": postal_code.upper(),
+        "radius_km":   radius_km,
+    }
+
+    # Step 1 — geocode
+    loc = geocode_postal_code(postal_code)
+    result["location"] = loc or {"error": f"Could not geocode '{postal_code}'."}
+    if not loc:
+        result["facilities"]  = {"error": "No coordinates — skipped."}
+        result["demographics"] = {"error": "No coordinates — skipped."}
+        return result
+
+    # Step 2 — facilities
+    result["facilities"] = get_nearby_facilities(loc["lat"], loc["lng"], radius_km)
+
+    # Step 3 — demographics
+    city = loc.get("city", "")
+    result["demographics"] = get_census_demographics(
+        loc["lat"], loc["lng"], city, province
+    )
+
+    return result
