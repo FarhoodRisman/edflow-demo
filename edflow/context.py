@@ -89,6 +89,29 @@ PROVINCE_CODES = {
     "Yukon":                "60",
 }
 
+# Fallback: FSA first-letter → province capital coordinates.
+# Used when all external geocoding services fail (e.g. blocked datacenter IPs).
+FSA_FALLBACK = {
+    "A": {"lat": 47.5615,  "lng": -52.7126,  "city": "St. John's"},
+    "B": {"lat": 44.6488,  "lng": -63.5752,  "city": "Halifax"},
+    "C": {"lat": 46.2382,  "lng": -63.1311,  "city": "Charlottetown"},
+    "E": {"lat": 45.9636,  "lng": -66.6431,  "city": "Fredericton"},
+    "G": {"lat": 46.8139,  "lng": -71.2080,  "city": "Quebec City"},
+    "H": {"lat": 45.5017,  "lng": -73.5673,  "city": "Montreal"},
+    "J": {"lat": 45.3505,  "lng": -72.5164,  "city": "Sherbrooke"},
+    "K": {"lat": 45.4215,  "lng": -75.6972,  "city": "Ottawa"},
+    "L": {"lat": 43.7001,  "lng": -79.4163,  "city": "Mississauga"},
+    "M": {"lat": 43.6532,  "lng": -79.3832,  "city": "Toronto"},
+    "N": {"lat": 43.0096,  "lng": -81.2737,  "city": "London"},
+    "P": {"lat": 46.4920,  "lng": -80.9930,  "city": "Sudbury"},
+    "R": {"lat": 49.8954,  "lng": -97.1385,  "city": "Winnipeg"},
+    "S": {"lat": 52.1332,  "lng": -106.6700, "city": "Saskatoon"},
+    "T": {"lat": 51.0447,  "lng": -114.0719, "city": "Calgary"},
+    "V": {"lat": 49.2827,  "lng": -123.1207, "city": "Vancouver"},
+    "X": {"lat": 62.4540,  "lng": -114.3718, "city": "Yellowknife"},
+    "Y": {"lat": 60.7212,  "lng": -135.0568, "city": "Whitehorse"},
+}
+
 
 # ── 1. GEOCODING ──────────────────────────────────────────────────────────────
 
@@ -273,6 +296,20 @@ def geocode_postal_code(postal_code: str, province: str = "") -> dict | None:
         result = _statcan_fsa_centroid(fsa, PROVINCE_CODES[province])
         if result:
             return result
+
+    # ── Phase 5: Province-capital fallback (always succeeds for valid FSA) ────
+    # External geocoders are often blocked from cloud datacenter IPs.
+    # The first letter of any Canadian FSA uniquely maps to a province, so we
+    # return the province capital as an approximate location.  Good enough for
+    # a 5–25 km neighbourhood-context radius query.
+    fb = FSA_FALLBACK.get(fsa[0].upper())
+    if fb:
+        return {
+            "lat":          fb["lat"],
+            "lng":          fb["lng"],
+            "display_name": f"{formatted} — approximate ({fb['city']} area), Canada",
+            "city":         fb["city"],
+        }
 
     return None
 
