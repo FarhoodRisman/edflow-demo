@@ -23,6 +23,24 @@ st.set_page_config(
     layout="wide"
 )
 
+st.markdown("""
+<style>
+html, body, [class*="css"] { font-family: "Segoe UI", Arial, sans-serif; }
+.stApp { background-color: #f4f6f9; }
+.block-container { padding-top: 1rem; }
+[data-testid="stSidebar"] { background-color: #003865; }
+[data-testid="stSidebar"] * { color: #fff !important; }
+.stButton > button[kind="primary"] {
+    background-color: #003865 !important;
+    border: none !important;
+    font-weight: 700 !important;
+}
+.stButton > button[kind="primary"]:hover {
+    background-color: #00497f !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
 # ── If data already loaded — show summary ─────────────────────────────────────
 if "edflow_df" in st.session_state:
     df      = st.session_state["edflow_df"]
@@ -53,7 +71,16 @@ if "edflow_df" in st.session_state:
 
 
 # ── Header ────────────────────────────────────────────────────────────────────
-st.markdown("## 🏥 EDflow — Load Data")
+st.markdown(
+    "<div style='background:#003865;border-radius:8px;padding:18px 24px;"
+    "margin-bottom:20px'>"
+    "<div style='color:#fff;font-size:1.2rem;font-weight:800;"
+    "letter-spacing:0.01em'>⚡ EDflow — Load Data</div>"
+    "<div style='color:rgba(255,255,255,0.65);font-size:0.78rem;margin-top:3px'>"
+    "Emergency Department Performance Analytics</div>"
+    "</div>",
+    unsafe_allow_html=True,
+)
 
 # ── Privacy notice ────────────────────────────────────────────────────────────
 st.markdown("""
@@ -79,19 +106,19 @@ col1, col2, col3 = st.columns(3, gap="large")
 # ── Option 1 — Synthetic sample data ─────────────────────────────────────────
 with col1:
     st.markdown("""
-    <div style='border:2px solid #0ea5e9;border-radius:12px;padding:22px;
-                background:linear-gradient(135deg,#f0f9ff,#fff);text-align:center;
-                min-height:220px'>
+    <div style='border:2px solid #009CBD;border-radius:8px;padding:22px;
+                background:linear-gradient(135deg,#EEF5FF,#fff);text-align:center;
+                min-height:220px;border-top:4px solid #009CBD'>
         <div style='font-size:36px;margin-bottom:8px'>🧪</div>
-        <div style='font-weight:800;font-size:15px;color:#0f172a;margin-bottom:8px'>
+        <div style='font-weight:800;font-size:15px;color:#003865;margin-bottom:8px'>
             Synthetic Sample Data
         </div>
         <div style='font-size:12px;color:#6b7280;line-height:1.6;margin-bottom:6px'>
             Statistically modelled ED dataset — 4,500 visits over 91 days.
             All KPIs, filters, and charts fully populated. No upload needed.
         </div>
-        <div style='background:#f0f9ff;border-radius:6px;padding:5px 10px;
-                    display:inline-block;font-size:11px;color:#0369a1;font-weight:600'>
+        <div style='background:#EEF5FF;border-radius:4px;padding:5px 10px;
+                    display:inline-block;font-size:11px;color:#003865;font-weight:700'>
             Instant · No registration
         </div>
     </div>
