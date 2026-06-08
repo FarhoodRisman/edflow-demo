@@ -4,3 +4,4 @@ rapidfuzz
 streamlit
 openpyxl
 plotly
+httpx
