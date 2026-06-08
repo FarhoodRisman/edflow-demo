@@ -51,6 +51,24 @@ FACILITY_QUERIES = {
         '["amenity"="hospital"]',
         '["healthcare"="hospital"]',
     ],
+    "mental_health": [
+        '["healthcare"="psychiatry"]',
+        '["healthcare"="counselling"]',
+        '["amenity"="social_facility"]["social_facility"="mental_health"]',
+        '["amenity"="social_facility"]["social_facility"="addiction_counselling"]',
+        '["amenity"="social_facility"]["social_facility"="drug_dependency"]',
+    ],
+    "community_health_centre": [
+        '["healthcare"="centre"]',
+        '["amenity"="community_centre"]["healthcare"]',
+    ],
+    "dialysis": [
+        '["healthcare"="dialysis"]',
+    ],
+    "palliative": [
+        '["healthcare"="hospice"]',
+        '["amenity"="social_facility"]["social_facility"="hospice"]',
+    ],
 }
 
 PROVINCE_CODES = {
@@ -131,9 +149,19 @@ def _classify_element(el: dict) -> str | None:
     healthcare = tags.get("healthcare", "")
     social_fac = tags.get("social_facility", "")
 
+    # Evaluate most-specific categories first to avoid misclassification
     if amenity == "hospital" or healthcare == "hospital":
         return "hospital"
-    if amenity in ("nursing_home", "social_facility") or \
+    if healthcare == "dialysis":
+        return "dialysis"
+    if healthcare == "hospice" or social_fac == "hospice":
+        return "palliative"
+    if healthcare in ("psychiatry", "counselling") or \
+       social_fac in ("mental_health", "addiction_counselling", "drug_dependency"):
+        return "mental_health"
+    if healthcare == "centre":
+        return "community_health_centre"
+    if amenity in ("nursing_home",) or \
        healthcare == "nursing_home" or social_fac == "nursing_home":
         return "ltc_nursing_home"
     if amenity in ("clinic", "urgent_care") or \
@@ -143,6 +171,9 @@ def _classify_element(el: dict) -> str | None:
         return "family_doctor"
     if amenity == "pharmacy" or healthcare == "pharmacy":
         return "pharmacy"
+    # social_facility with no more-specific category already handled above
+    if amenity == "social_facility" and social_fac == "nursing_home":
+        return "ltc_nursing_home"
     return None
 
 
@@ -315,6 +346,55 @@ def _parse_demographics(raw: dict) -> dict:
     if children and total_pop:
         result["pct_children"] = round(children / total_pop * 100, 1)
         result["n_children"]   = int(children)
+
+    # ── Dependency ratio ─────────────────────────────────────────────────────
+    # (seniors + children) per 100 working-age adults (15–64)
+    if seniors and children and total_pop:
+        working_age = total_pop - seniors - children
+        if working_age > 0:
+            result["dependency_ratio"] = round(
+                (seniors + children) / working_age * 100, 1
+            )
+
+    # ── Tier 1 social determinants ────────────────────────────────────────────
+    # Low income (LIM-AT) — % of persons in low income
+    low_income_pct = (
+        _find_value("prevalence of low income based on the lim-at", rows)
+        or _find_value("lim-at (%)",                                  rows)
+        or _find_value("low-income measure, after tax",               rows)
+    )
+    if low_income_pct is not None:
+        result["pct_low_income"] = round(low_income_pct, 1)
+
+    # Unemployment rate
+    unemployment = _find_value("unemployment rate", rows)
+    if unemployment is not None:
+        result["unemployment_rate"] = round(unemployment, 1)
+
+    # Housing affordability — % spending 30%+ of income on shelter
+    housing_stressed = (
+        _find_value("spending 30% or more of income on shelter",     rows)
+        or _find_value("30% or more of total income on shelter",     rows)
+        or _find_value("shelter-cost-to-income ratio of 30% or more",rows)
+    )
+    if housing_stressed is not None:
+        # May be a count; convert to % if total households available
+        total_hh = _find_value("total - owner and tenant households", rows) \
+                   or _find_value("total - private households",        rows)
+        if housing_stressed > 1 and total_hh and total_hh > 0:
+            result["pct_housing_stressed"] = round(housing_stressed / total_hh * 100, 1)
+        else:
+            result["pct_housing_stressed"] = round(housing_stressed, 1)
+
+    # % renters (tenant households as % of all occupied dwellings)
+    renters = _find_value("renter", rows)
+    total_hh = _find_value("total - owner and tenant households", rows) \
+               or _find_value("total - private households",        rows)
+    if renters is not None:
+        if renters > 1 and total_hh and total_hh > 0:
+            result["pct_renters"] = round(renters / total_hh * 100, 1)
+        else:
+            result["pct_renters"] = round(renters, 1)
 
     return result
 

@@ -1173,10 +1173,13 @@ with tab6:
             if "error" in demo:
                 st.warning(f"Demographics unavailable: {demo['error']}")
             else:
-                d1, d2, d3, d4 = st.columns(4)
+                # Row 1 — population & age
+                d1, d2, d3, d4, d5 = st.columns(5)
                 pop = demo.get("total_population")
-                d1.metric("Total Population",   f"{pop:,}" if pop else "—")
-                d2.metric("Median Age",         f"{demo.get('median_age', '—')} yrs")
+                d1.metric("Total Population",
+                          f"{pop:,}" if pop else "—")
+                d2.metric("Median Age",
+                          f"{demo.get('median_age', '—')} yrs")
                 d3.metric("Seniors (65+)",
                           f"{demo.get('pct_seniors', '—')}%" if demo.get('pct_seniors') else "—",
                           delta=f"{demo.get('n_seniors', 0):,} people" if demo.get('n_seniors') else None,
@@ -1185,6 +1188,40 @@ with tab6:
                           f"{demo.get('pct_children', '—')}%" if demo.get('pct_children') else "—",
                           delta=f"{demo.get('n_children', 0):,} people" if demo.get('n_children') else None,
                           delta_color="off")
+                d5.metric("Dependency Ratio",
+                          f"{demo.get('dependency_ratio', '—')}" if demo.get('dependency_ratio') else "—",
+                          help="(Seniors + Children) per 100 working-age adults (15–64)")
+
+                st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+
+                # Row 2 — social determinants
+                st.markdown(
+                    "<div style='font-size:0.75rem;font-weight:700;color:#767676;"
+                    "text-transform:uppercase;letter-spacing:0.05em;"
+                    "margin-bottom:6px'>Social Determinants of Health</div>",
+                    unsafe_allow_html=True,
+                )
+                s1, s2, s3, s4 = st.columns(4)
+
+                low_inc = demo.get("pct_low_income")
+                s1.metric("Low Income (LIM-AT)",
+                          f"{low_inc}%" if low_inc is not None else "—",
+                          help="% of persons below the Low-income Measure after tax")
+
+                unemp = demo.get("unemployment_rate")
+                s2.metric("Unemployment Rate",
+                          f"{unemp}%" if unemp is not None else "—")
+
+                hs = demo.get("pct_housing_stressed")
+                s3.metric("Housing Stressed",
+                          f"{hs}%" if hs is not None else "—",
+                          help="% of households spending 30%+ of income on shelter")
+
+                rent = demo.get("pct_renters")
+                s4.metric("Renters",
+                          f"{rent}%" if rent is not None else "—",
+                          help="% of occupied dwellings that are rented")
+
                 st.caption(demo.get("source", ""))
 
             st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
@@ -1198,32 +1235,76 @@ with tab6:
                 unsafe_allow_html=True,
             )
             FACILITY_LABELS = {
-                "urgent_care":      ("Urgent Care / Clinics", CIHI_TEAL),
-                "ltc_nursing_home": ("LTC / Nursing Homes",   CIHI_PURPLE),
-                "family_doctor":    ("Family Doctors",        CIHI_GREEN),
-                "pharmacy":         ("Pharmacies",            CIHI_GOLD),
-                "hospital":         ("Other Hospitals",       CIHI_NAVY),
+                "urgent_care":           ("Urgent Care / Clinics",  CIHI_TEAL),
+                "ltc_nursing_home":      ("LTC / Nursing Homes",    CIHI_PURPLE),
+                "family_doctor":         ("Family Doctors",         CIHI_GREEN),
+                "pharmacy":              ("Pharmacies",             CIHI_GOLD),
+                "hospital":              ("Other Hospitals",        CIHI_NAVY),
+                "mental_health":         ("Mental Health / Addictions", "#6B7280"),
+                "community_health_centre":("Community Health Centres", CIHI_TEAL),
+                "dialysis":              ("Dialysis Centres",       "#0891B2"),
+                "palliative":            ("Palliative / Hospice",   "#9D174D"),
             }
             if "error" in fac:
                 st.warning(f"Facility data unavailable: {fac['error']}")
             else:
                 counts = fac.get("counts", {})
+
+                # Row 1 — primary access alternatives (5 cols)
+                st.markdown(
+                    "<div style='font-size:0.75rem;font-weight:700;color:#767676;"
+                    "text-transform:uppercase;letter-spacing:0.05em;"
+                    "margin-bottom:6px'>Primary Access & Alternatives</div>",
+                    unsafe_allow_html=True,
+                )
+                row1_keys = ["urgent_care", "ltc_nursing_home", "family_doctor",
+                             "pharmacy", "hospital"]
                 f1, f2, f3, f4, f5 = st.columns(5)
-                for col_widget, (key, (label, color)) in zip(
-                    [f1, f2, f3, f4, f5], FACILITY_LABELS.items()
-                ):
+                for col_widget, key in zip([f1, f2, f3, f4, f5], row1_keys):
+                    label, color = FACILITY_LABELS[key]
                     count = counts.get(key, 0)
                     col_widget.markdown(
                         f"<div style='background:#fff;border:1px solid #e0e4ea;"
                         f"border-top:3px solid {color};border-radius:6px;"
-                        f"padding:14px 16px;text-align:center;"
+                        f"padding:12px 14px;text-align:center;"
                         f"box-shadow:0 1px 4px rgba(0,0,0,0.05)'>"
-                        f"<div style='font-size:0.65rem;font-weight:700;"
-                        f"letter-spacing:0.05em;text-transform:uppercase;"
-                        f"color:#767676;margin-bottom:6px'>{label}</div>"
-                        f"<div style='font-size:2rem;font-weight:800;"
+                        f"<div style='font-size:0.62rem;font-weight:700;"
+                        f"letter-spacing:0.04em;text-transform:uppercase;"
+                        f"color:#767676;margin-bottom:5px'>{label}</div>"
+                        f"<div style='font-size:1.8rem;font-weight:800;"
                         f"color:{color};line-height:1'>{count}</div>"
-                        f"<div style='font-size:0.65rem;color:#9ca3af;margin-top:4px'>"
+                        f"<div style='font-size:0.62rem;color:#9ca3af;margin-top:3px'>"
+                        f"within {radius_km} km</div>"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+
+                st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+
+                # Row 2 — specialised & deflection services (4 cols)
+                st.markdown(
+                    "<div style='font-size:0.75rem;font-weight:700;color:#767676;"
+                    "text-transform:uppercase;letter-spacing:0.05em;"
+                    "margin-bottom:6px'>Specialised & Deflection Services</div>",
+                    unsafe_allow_html=True,
+                )
+                row2_keys = ["mental_health", "community_health_centre",
+                             "dialysis", "palliative"]
+                g1, g2, g3, g4 = st.columns(4)
+                for col_widget, key in zip([g1, g2, g3, g4], row2_keys):
+                    label, color = FACILITY_LABELS[key]
+                    count = counts.get(key, 0)
+                    col_widget.markdown(
+                        f"<div style='background:#fff;border:1px solid #e0e4ea;"
+                        f"border-top:3px solid {color};border-radius:6px;"
+                        f"padding:12px 14px;text-align:center;"
+                        f"box-shadow:0 1px 4px rgba(0,0,0,0.05)'>"
+                        f"<div style='font-size:0.62rem;font-weight:700;"
+                        f"letter-spacing:0.04em;text-transform:uppercase;"
+                        f"color:#767676;margin-bottom:5px'>{label}</div>"
+                        f"<div style='font-size:1.8rem;font-weight:800;"
+                        f"color:{color};line-height:1'>{count}</div>"
+                        f"<div style='font-size:0.62rem;color:#9ca3af;margin-top:3px'>"
                         f"within {radius_km} km</div>"
                         f"</div>",
                         unsafe_allow_html=True,
@@ -1253,12 +1334,16 @@ with tab6:
                     plot_df, lat="lat", lon="lng",
                     color="type_label", hover_name="name",
                     color_discrete_map={
-                        "This ED":               CIHI_RED,
-                        "Urgent Care / Clinics": CIHI_TEAL,
-                        "LTC / Nursing Homes":   CIHI_PURPLE,
-                        "Family Doctors":        CIHI_GREEN,
-                        "Pharmacies":            CIHI_GOLD,
-                        "Other Hospitals":       CIHI_NAVY,
+                        "This ED":                    CIHI_RED,
+                        "Urgent Care / Clinics":      CIHI_TEAL,
+                        "LTC / Nursing Homes":        CIHI_PURPLE,
+                        "Family Doctors":             CIHI_GREEN,
+                        "Pharmacies":                 CIHI_GOLD,
+                        "Other Hospitals":            CIHI_NAVY,
+                        "Mental Health / Addictions": "#6B7280",
+                        "Community Health Centres":   CIHI_TEAL,
+                        "Dialysis Centres":           "#0891B2",
+                        "Palliative / Hospice":       "#9D174D",
                     },
                     zoom=11, height=460,
                     mapbox_style="carto-positron",

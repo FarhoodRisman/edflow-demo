@@ -233,20 +233,31 @@ if test_clicked:
             if "dguid" in demo:
                 st.caption(f"DGUID found: {demo['dguid']} — but Census Profile parse failed.")
         else:
-            dc1, dc2, dc3, dc4 = st.columns(4)
+            dc1, dc2, dc3, dc4, dc5 = st.columns(5)
             pop = demo.get("total_population")
-            dc1.metric("Total Population",
-                       f"{pop:,}" if pop else "—")
-            dc2.metric("Median Age",
-                       f"{demo.get('median_age', '—')} yrs")
+            dc1.metric("Total Population",   f"{pop:,}" if pop else "—")
+            dc2.metric("Median Age",         f"{demo.get('median_age', '—')} yrs")
             dc3.metric("Seniors (65+)",
                        f"{demo.get('pct_seniors', '—')}%" if demo.get('pct_seniors') else "—",
-                       delta=f"{demo.get('n_seniors', ''):,} people" if demo.get('n_seniors') else None,
+                       delta=f"{demo.get('n_seniors', 0):,} people" if demo.get('n_seniors') else None,
                        delta_color="off")
             dc4.metric("Children (0–14)",
                        f"{demo.get('pct_children', '—')}%" if demo.get('pct_children') else "—",
-                       delta=f"{demo.get('n_children', ''):,} people" if demo.get('n_children') else None,
+                       delta=f"{demo.get('n_children', 0):,} people" if demo.get('n_children') else None,
                        delta_color="off")
+            dc5.metric("Dependency Ratio",
+                       f"{demo.get('dependency_ratio', '—')}" if demo.get('dependency_ratio') else "—")
+
+            st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
+            s1, s2, s3, s4 = st.columns(4)
+            low = demo.get("pct_low_income")
+            s1.metric("Low Income (LIM-AT)",  f"{low}%"  if low  is not None else "—")
+            unemp = demo.get("unemployment_rate")
+            s2.metric("Unemployment Rate",    f"{unemp}%" if unemp is not None else "—")
+            hs = demo.get("pct_housing_stressed")
+            s3.metric("Housing Stressed",     f"{hs}%"   if hs   is not None else "—")
+            rent = demo.get("pct_renters")
+            s4.metric("Renters",              f"{rent}%" if rent  is not None else "—")
             st.caption(demo.get("source", ""))
 
 # ── Current saved config summary ─────────────────────────────────────────────
