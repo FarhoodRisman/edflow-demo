@@ -38,6 +38,17 @@ html, body, [class*="css"] { font-family: "Segoe UI", Arial, sans-serif; }
 .stButton > button[kind="primary"]:hover {
     background-color: #00497f !important;
 }
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span,
+[data-testid="stAlert"] li,
+[data-testid="stAlert"] strong {
+    color: #1a1a1a !important;
+}
+.stApp .block-container p,
+.stApp .block-container span,
+.stApp .block-container li {
+    color: #1a1a1a;
+}
 </style>
 """, unsafe_allow_html=True)
 

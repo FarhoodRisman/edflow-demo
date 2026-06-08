@@ -20,6 +20,7 @@ from pathlib import Path
 
 NOMINATIM_SEARCH  = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_REVERSE = "https://nominatim.openstreetmap.org/reverse"
+NRCAN_LOCATE      = "https://geogratis.gc.ca/services/geolocation/en/locate"
 OVERPASS_API      = "https://overpass-api.de/api/interpreter"
 STATCAN_GEO_API   = "https://www12.statcan.gc.ca/rest/census-recensement/CR2021geo.json"
 
@@ -90,24 +91,70 @@ PROVINCE_CODES = {
 
 # ── 1. GEOCODING ──────────────────────────────────────────────────────────────
 
+def _nrcan_geocode(query: str) -> dict | None:
+    """
+    Natural Resources Canada (geogratis.gc.ca) geocoder — excellent Canadian coverage.
+    Returns the same dict shape as the Nominatim helper, or None on failure.
+    """
+    try:
+        resp = httpx.get(
+            NRCAN_LOCATE,
+            params={"q": query},
+            headers=HEADERS,
+            timeout=10,
+        )
+        resp.raise_for_status()
+        results = resp.json()
+        if not results:
+            return None
+        # Response is a list; pick first hit
+        r = results[0] if isinstance(results, list) else results
+        lat = r.get("y") or r.get("lat")
+        lng = r.get("x") or r.get("lon") or r.get("lng")
+        if lat is None or lng is None:
+            return None
+        city = ""
+        for k in ("city", "municipality", "name", "title"):
+            val = r.get(k, "")
+            if val:
+                city = str(val)
+                break
+        return {
+            "lat":          float(lat),
+            "lng":          float(lng),
+            "display_name": r.get("title", query),
+            "city":         city,
+        }
+    except Exception:
+        return None
+
+
 def geocode_postal_code(postal_code: str, province: str = "") -> dict | None:
     """
     Convert a Canadian postal code to lat/lng and place name.
-    Tries multiple query forms so partial Nominatim coverage doesn't block the feature.
-    Returns: {"lat": float, "lng": float, "display_name": str, "city": str} or None.
+
+    Strategy (most-specific → least-specific):
+      1. Nominatim with full postal code
+      2. Nominatim with full postal code + province
+      3. Nominatim with FSA (3-char) + province
+      4. Nominatim with FSA alone
+      5. NRCan geogratis with full postal code   ← reliable Canadian fallback
+      6. NRCan geogratis with FSA + province
+
+    Returns {"lat", "lng", "display_name", "city"} or None.
     """
-    pc = postal_code.replace(" ", "").upper()
+    pc        = postal_code.replace(" ", "").upper()
     formatted = f"{pc[:3]} {pc[3:]}" if len(pc) == 6 else pc
-    fsa = pc[:3]
+    fsa       = pc[:3]
 
-    # Try from most-specific to least-specific
-    attempts = [f"{formatted}, Canada"]
+    # ── Phase 1: Nominatim ────────────────────────────────────────────────────
+    nominatim_queries = [f"{formatted}, Canada"]
     if province:
-        attempts.append(f"{formatted}, {province}, Canada")
-        attempts.append(f"{fsa}, {province}, Canada")
-    attempts.append(f"{fsa}, Canada")
+        nominatim_queries.append(f"{formatted}, {province}, Canada")
+        nominatim_queries.append(f"{fsa}, {province}, Canada")
+    nominatim_queries.append(f"{fsa}, Canada")
 
-    for query in attempts:
+    for query in nominatim_queries:
         try:
             time.sleep(0.25)
             resp = httpx.get(
@@ -137,6 +184,18 @@ def geocode_postal_code(postal_code: str, province: str = "") -> dict | None:
             }
         except Exception:
             continue
+
+    # ── Phase 2: NRCan geogratis (much better Canadian postal-code coverage) ──
+    nrcan_queries = [formatted]
+    if province:
+        nrcan_queries.append(f"{fsa} {province}")
+    else:
+        nrcan_queries.append(fsa)
+
+    for query in nrcan_queries:
+        result = _nrcan_geocode(query)
+        if result:
+            return result
 
     return None
 

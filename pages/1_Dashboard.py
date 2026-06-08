@@ -150,9 +150,24 @@ html, body, [class*="css"] {
     background-color: #00497f !important;
 }
 
-/* ── Info / warning boxes ── */
+/* ── Info / warning / error / success boxes ── */
 [data-testid="stAlert"] {
     border-radius: 6px;
+}
+/* Force readable dark text regardless of light/dark theme */
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span,
+[data-testid="stAlert"] li,
+[data-testid="stAlert"] strong,
+[data-testid="stAlert"] a {
+    color: #1a1a1a !important;
+}
+/* Main body text colour (counters any dark-theme inheritance) */
+.stApp .block-container p,
+.stApp .block-container span,
+.stApp .block-container li,
+.stApp .block-container label:not([data-testid="stSidebar"] label) {
+    color: #1a1a1a;
 }
 </style>
 """, unsafe_allow_html=True)
