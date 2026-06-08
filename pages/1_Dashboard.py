@@ -220,7 +220,6 @@ def _chart_layout(**kw):
         xaxis=dict(gridcolor="#E8EDF2", linecolor="#D9D9D9", tickfont=dict(size=11)),
         yaxis=dict(gridcolor="#E8EDF2", linecolor="#D9D9D9", tickfont=dict(size=11)),
         margin=dict(t=44, b=40, l=0, r=0),
-        legend=dict(font=dict(size=11)),
     )
     base.update(kw)
     return base
@@ -566,10 +565,10 @@ with tab1:
         if row["Statistic"] == "Median":
             return ["font-weight:700;background:#EEF5FF;color:#003865"] * len(row)
         elif row["Statistic"] == "% of Volume":
-            return ["background:#FFF8E1;font-weight:600"] * len(row)
+            return ["background:#FFF8E1;font-weight:600;color:#404040"] * len(row)
         elif "Cum %" in row["Statistic"]:
             return ["background:#F1F8F1;color:#2E7D32"] * len(row)
-        return [""] * len(row)
+        return ["color:#404040"] * len(row)
 
     st.dataframe(
         table_df.style.apply(style_row, axis=1),
@@ -788,10 +787,10 @@ with tab3:
         fig.update_layout(
             height=390,
             hovermode="x unified",
-            legend=dict(orientation="h", yanchor="bottom", y=1.02,
-                        font=dict(size=11)),
             **_chart_layout(
                 margin=dict(t=20, b=40, l=0, r=0),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02,
+                            font=dict(size=11)),
                 yaxis=dict(title="Patients in ED",
                            gridcolor="#E8EDF2", linecolor="#D9D9D9"),
             ),
@@ -814,12 +813,14 @@ with tab3:
             fig2.update_layout(
                 barmode="stack", height=320,
                 title="Avg Census by Hour of Day",
-                legend=dict(orientation="h", yanchor="bottom", y=1.02,
-                            font=dict(size=10)),
-                xaxis=dict(title="Hour", tickmode="linear", tick0=0, dtick=2,
-                           gridcolor="#E8EDF2"),
-                yaxis=dict(title="Avg Patients", gridcolor="#E8EDF2"),
-                **_chart_layout(margin=dict(t=44, b=40, l=0, r=0)),
+                **_chart_layout(
+                    margin=dict(t=44, b=40, l=0, r=0),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02,
+                                font=dict(size=10)),
+                    xaxis=dict(title="Hour", tickmode="linear", tick0=0, dtick=2,
+                               gridcolor="#E8EDF2"),
+                    yaxis=dict(title="Avg Patients", gridcolor="#E8EDF2"),
+                ),
             )
             st.plotly_chart(fig2, use_container_width=True)
 
@@ -834,10 +835,12 @@ with tab3:
             ))
             fig3.update_layout(
                 height=320, title="Avg Arrivals per Hour",
-                xaxis=dict(title="Hour", tickmode="linear", tick0=0, dtick=2,
-                           gridcolor="#E8EDF2"),
-                yaxis=dict(title="Avg Arrivals", gridcolor="#E8EDF2"),
-                **_chart_layout(margin=dict(t=44, b=40, l=0, r=0)),
+                **_chart_layout(
+                    margin=dict(t=44, b=40, l=0, r=0),
+                    xaxis=dict(title="Hour", tickmode="linear", tick0=0, dtick=2,
+                               gridcolor="#E8EDF2"),
+                    yaxis=dict(title="Avg Arrivals", gridcolor="#E8EDF2"),
+                ),
             )
             st.plotly_chart(fig3, use_container_width=True)
 
@@ -1101,9 +1104,11 @@ with tab5:
                 )
                 fig.update_layout(
                     height=330, showlegend=False,
-                    yaxis=dict(title="%", range=[0, 115],
-                               gridcolor="#E8EDF2"),
-                    **_chart_layout(margin=dict(t=20, b=20, l=0, r=60)),
+                    **_chart_layout(
+                        margin=dict(t=20, b=20, l=0, r=60),
+                        yaxis=dict(title="%", range=[0, 115],
+                                   gridcolor="#E8EDF2"),
+                    ),
                 )
                 st.plotly_chart(fig, use_container_width=True)
 

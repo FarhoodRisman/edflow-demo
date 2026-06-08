@@ -90,43 +90,55 @@ PROVINCE_CODES = {
 
 # ── 1. GEOCODING ──────────────────────────────────────────────────────────────
 
-def geocode_postal_code(postal_code: str) -> dict | None:
+def geocode_postal_code(postal_code: str, province: str = "") -> dict | None:
     """
     Convert a Canadian postal code to lat/lng and place name.
-    Returns: {"lat": float, "lng": float, "display_name": str} or None.
+    Tries multiple query forms so partial Nominatim coverage doesn't block the feature.
+    Returns: {"lat": float, "lng": float, "display_name": str, "city": str} or None.
     """
     pc = postal_code.replace(" ", "").upper()
-    # Nominatim works better with a space between FSA and LDU
     formatted = f"{pc[:3]} {pc[3:]}" if len(pc) == 6 else pc
+    fsa = pc[:3]
 
-    try:
-        resp = httpx.get(
-            NOMINATIM_SEARCH,
-            params={
-                "q": f"{formatted}, Canada",
-                "format": "json",
-                "limit": 1,
-                "addressdetails": 1,
-                "countrycodes": "ca",
-            },
-            headers=HEADERS,
-            timeout=10,
-        )
-        resp.raise_for_status()
-        results = resp.json()
-        if not results:
-            return None
-        r = results[0]
-        return {
-            "lat":          float(r["lat"]),
-            "lng":          float(r["lon"]),
-            "display_name": r.get("display_name", ""),
-            "city":         (r.get("address") or {}).get("city")
-                            or (r.get("address") or {}).get("town")
-                            or (r.get("address") or {}).get("village", ""),
-        }
-    except Exception:
-        return None
+    # Try from most-specific to least-specific
+    attempts = [f"{formatted}, Canada"]
+    if province:
+        attempts.append(f"{formatted}, {province}, Canada")
+        attempts.append(f"{fsa}, {province}, Canada")
+    attempts.append(f"{fsa}, Canada")
+
+    for query in attempts:
+        try:
+            time.sleep(0.25)
+            resp = httpx.get(
+                NOMINATIM_SEARCH,
+                params={
+                    "q": query,
+                    "format": "json",
+                    "limit": 1,
+                    "addressdetails": 1,
+                    "countrycodes": "ca",
+                },
+                headers=HEADERS,
+                timeout=10,
+            )
+            resp.raise_for_status()
+            results = resp.json()
+            if not results:
+                continue
+            r = results[0]
+            return {
+                "lat":          float(r["lat"]),
+                "lng":          float(r["lon"]),
+                "display_name": r.get("display_name", ""),
+                "city":         (r.get("address") or {}).get("city")
+                                or (r.get("address") or {}).get("town")
+                                or (r.get("address") or {}).get("village", ""),
+            }
+        except Exception:
+            continue
+
+    return None
 
 
 # ── 2. FACILITY COUNTS (OVERPASS) ─────────────────────────────────────────────
@@ -451,8 +463,8 @@ def compute_context(postal_code: str, province: str,
         "radius_km":   radius_km,
     }
 
-    # Step 1 — geocode
-    loc = geocode_postal_code(postal_code)
+    # Step 1 — geocode (pass province so FSA fallback queries are more precise)
+    loc = geocode_postal_code(postal_code, province)
     result["location"] = loc or {"error": f"Could not geocode '{postal_code}'."}
     if not loc:
         result["facilities"]  = {"error": "No coordinates — skipped."}
