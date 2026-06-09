@@ -88,141 +88,69 @@ if "edflow_df" in st.session_state:
 st.markdown("### Load Data")
 
 # ── Privacy notice ────────────────────────────────────────────────────────────
-st.markdown("""
-<div style='background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;
-            padding:14px 18px;margin-bottom:24px;display:flex;
-            gap:14px;align-items:flex-start'>
-    <div style='font-size:20px'>🔒</div>
-    <div>
-        <div style='font-weight:700;font-size:13px;color:#166534;margin-bottom:4px'>
-            Only operational de-identified data
-        </div>
-        <div style='font-size:12px;color:#374151;line-height:1.6'>
-            EDflow works with <strong>de-identified operational data</strong>
-            (no names, MRNs, or DOBs).
-        </div>
-    </div>
-</div>
-""", unsafe_allow_html=True)
+st.info("🔒 EDflow works with **de-identified operational data only** — no names, MRNs, or DOBs.")
 
 # ── Three entry points ────────────────────────────────────────────────────────
 col1, col2, col3 = st.columns(3, gap="large")
 
 # ── Option 1 — Synthetic sample data ─────────────────────────────────────────
 with col1:
-    st.markdown("""
-    <div style='border:2px solid #009CBD;border-radius:8px;padding:22px;
-                background:linear-gradient(135deg,#EEF5FF,#fff);text-align:center;
-                min-height:220px;border-top:4px solid #009CBD'>
-        <div style='font-size:36px;margin-bottom:8px'>🧪</div>
-        <div style='font-weight:800;font-size:15px;color:#003865;margin-bottom:8px'>
-            Synthetic Sample Data
-        </div>
-        <div style='font-size:12px;color:#6b7280;line-height:1.6;margin-bottom:6px'>
-            Statistically modelled ED dataset — 4,500 visits over 91 days.
-            All KPIs, filters, and charts fully populated. No upload needed.
-        </div>
-        <div style='background:#EEF5FF;border-radius:4px;padding:5px 10px;
-                    display:inline-block;font-size:11px;color:#003865;font-weight:700'>
-            Instant · No registration
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-    st.markdown("<div style='margin-top:8px'>", unsafe_allow_html=True)
-    if st.button("▶  Load Synthetic Data", type="primary",
-                 use_container_width=True, key="btn_synthetic"):
-        with st.spinner("Generating sample dataset..."):
-            df = generate_sample_data(n_visits=4500, start_date="2024-01-01")
-            kpis = compute_all(df)
-            h    = kpis["headline"]
-            st.session_state["edflow_df"]     = df
-            st.session_state["edflow_qc"]     = h
-            st.session_state["edflow_source"] = "synthetic"
-        st.switch_page("pages/1_Dashboard.py")
-    st.markdown("</div>", unsafe_allow_html=True)
-
-# ── Option 2 — MIMIC-IV-ED ────────────────────────────────────────────────────
-with col2:
-    mimic_available = Path("data/mimic_demo/edstays.csv").exists()
-
-    st.markdown(f"""
-    <div style='border:2px solid {"#8b5cf6" if mimic_available else "#e5e7eb"};
-                border-radius:12px;padding:22px;
-                background:{"linear-gradient(135deg,#faf5ff,#fff)" if mimic_available else "#fafafa"};
-                text-align:center;min-height:220px'>
-        <div style='font-size:36px;margin-bottom:8px'>🏥</div>
-        <div style='font-weight:800;font-size:15px;color:#0f172a;margin-bottom:8px'>
-            MIMIC-IV-ED Research Data
-        </div>
-        <div style='font-size:12px;color:#6b7280;line-height:1.6;margin-bottom:6px'>
-            Real de-identified ED data from Beth Israel Deaconess Medical Center,
-            Boston. Published by MIT. 222 visits in the demo subset.
-        </div>
-        <div style='background:{"#f5f3ff" if mimic_available else "#f1f5f9"};
-                    border-radius:6px;padding:5px 10px;display:inline-block;
-                    font-size:11px;
-                    color:{"#6d28d9" if mimic_available else "#94a3b8"};
-                    font-weight:600'>
-            {"✅ Ready" if mimic_available else "⚠️ Demo files not found"}
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown("<div style='margin-top:8px'>", unsafe_allow_html=True)
-    if mimic_available:
-        if st.button("▶  Load MIMIC-IV-ED Demo", type="primary",
-                     use_container_width=True, key="btn_mimic"):
-            with st.spinner("Loading MIMIC-IV-ED data..."):
-                from edflow.mimic_loader import load_mimic
-                df   = load_mimic("data/mimic_demo")
+    with st.container(border=True):
+        st.markdown("**🧪 Synthetic Sample Data**")
+        st.write("Statistically modelled dataset — 4,500 visits over 91 days. "
+                 "All KPIs and charts fully populated. No upload needed.")
+        st.caption("Instant · No registration")
+        if st.button("▶  Load Synthetic Data", type="primary",
+                     use_container_width=True, key="btn_synthetic"):
+            with st.spinner("Generating sample dataset..."):
+                df = generate_sample_data(n_visits=4500, start_date="2024-01-01")
                 kpis = compute_all(df)
                 h    = kpis["headline"]
                 st.session_state["edflow_df"]     = df
                 st.session_state["edflow_qc"]     = h
-                st.session_state["edflow_source"] = "mimic"
+                st.session_state["edflow_source"] = "synthetic"
             st.switch_page("pages/1_Dashboard.py")
-    else:
-        st.button("▶  Load MIMIC-IV-ED Demo",
-                  use_container_width=True,
-                  key="btn_mimic_disabled",
-                  disabled=True)
-        st.caption("Run `python3 -c 'from edflow.mimic_loader import load_mimic'` "
-                   "to verify setup")
-    st.markdown("</div>", unsafe_allow_html=True)
 
-    # MIMIC credit
-    st.markdown("""
-    <div style='font-size:10px;color:#d1d5db;text-align:center;margin-top:6px'>
-        Johnson et al., PhysioNet 2023 · CC BY 4.0
-    </div>
-    """, unsafe_allow_html=True)
+# ── Option 2 — MIMIC-IV-ED ────────────────────────────────────────────────────
+with col2:
+    mimic_available = Path("data/mimic_demo/edstays.csv").exists()
+    with st.container(border=True):
+        st.markdown("**🏥 MIMIC-IV-ED Research Data**")
+        st.write("Real de-identified ED data from Beth Israel Deaconess Medical Center "
+                 "(MIT). 222 visits in the demo subset.")
+        st.caption("✅ Ready" if mimic_available else "⚠️ Demo files not found")
+        if mimic_available:
+            if st.button("▶  Load MIMIC-IV-ED Demo", type="primary",
+                         use_container_width=True, key="btn_mimic"):
+                with st.spinner("Loading MIMIC-IV-ED data..."):
+                    from edflow.mimic_loader import load_mimic
+                    df   = load_mimic("data/mimic_demo")
+                    kpis = compute_all(df)
+                    h    = kpis["headline"]
+                    st.session_state["edflow_df"]     = df
+                    st.session_state["edflow_qc"]     = h
+                    st.session_state["edflow_source"] = "mimic"
+                st.switch_page("pages/1_Dashboard.py")
+        else:
+            st.button("▶  Load MIMIC-IV-ED Demo",
+                      use_container_width=True,
+                      key="btn_mimic_disabled",
+                      disabled=True)
+        st.caption("Johnson et al., PhysioNet 2023 · CC BY 4.0")
 
 # ── Option 3 — Upload your own file ──────────────────────────────────────────
 with col3:
-    st.markdown("""
-    <div style='border:1px solid #e5e7eb;border-radius:12px;padding:22px;
-                background:#fafafa;text-align:center;min-height:220px'>
-        <div style='font-size:36px;margin-bottom:8px'>📁</div>
-        <div style='font-weight:800;font-size:15px;color:#0f172a;margin-bottom:8px'>
-            Upload Your EDIS Data
-        </div>
-        <div style='font-size:12px;color:#6b7280;line-height:1.6;margin-bottom:6px'>
-            Upload a 3-month export from Epic, Cerner, Meditech, or any EDIS.
-            Column names are mapped automatically regardless of format.
-        </div>
-        <div style='background:#f1f5f9;border-radius:6px;padding:5px 10px;
-                    display:inline-block;font-size:11px;color:#64748b;font-weight:600'>
-            CSV · XLSX · XLS
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    uploaded = st.file_uploader(
-        "Drop your file here",
-        type=["csv","xlsx","xls"],
-        label_visibility="collapsed",
-        key="file_uploader"
-    )
+    with st.container(border=True):
+        st.markdown("**📁 Upload Your EDIS Data**")
+        st.write("Upload a 3-month export from Epic, Cerner, Meditech, or any EDIS. "
+                 "Column names are mapped automatically.")
+        st.caption("CSV · XLSX · XLS · up to 200 MB")
+        uploaded = st.file_uploader(
+            "Drop your file here",
+            type=["csv","xlsx","xls"],
+            label_visibility="collapsed",
+            key="file_uploader",
+        )
 
 # ── Process uploaded file ─────────────────────────────────────────────────────
 if uploaded:
