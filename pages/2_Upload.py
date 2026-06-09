@@ -49,6 +49,10 @@ html, body, [class*="css"] { font-family: "Segoe UI", Arial, sans-serif; }
 .stApp .block-container li {
     color: #1a1a1a;
 }
+[data-testid="stHeader"],
+[data-testid="stToolbar"],
+#MainMenu { display: none !important; }
+.block-container { padding-top: 0.5rem !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -81,17 +85,7 @@ if "edflow_df" in st.session_state:
     st.stop()
 
 
-# ── Header ────────────────────────────────────────────────────────────────────
-st.markdown(
-    "<div style='background:#003865;border-radius:8px;padding:18px 24px;"
-    "margin-bottom:20px'>"
-    "<div style='color:#fff;font-size:1.2rem;font-weight:800;"
-    "letter-spacing:0.01em'>⚡ EDflow — Load Data</div>"
-    "<div style='color:rgba(255,255,255,0.65);font-size:0.78rem;margin-top:3px'>"
-    "Emergency Department Performance Analytics</div>"
-    "</div>",
-    unsafe_allow_html=True,
-)
+st.markdown("### Load Data")
 
 # ── Privacy notice ────────────────────────────────────────────────────────────
 st.markdown("""

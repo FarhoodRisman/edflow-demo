@@ -59,6 +59,10 @@ html, body, [class*="css"] { font-family: "Segoe UI", Arial, sans-serif; }
 .stApp .block-container li {
     color: #1a1a1a;
 }
+[data-testid="stHeader"],
+[data-testid="stToolbar"],
+#MainMenu { display: none !important; }
+.block-container { padding-top: 0.5rem !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -101,17 +105,7 @@ with st.sidebar:
     if st.button("← Upload / Data", use_container_width=True):
         st.switch_page("pages/2_Upload.py")
 
-# ── Header ────────────────────────────────────────────────────────────────────
-st.markdown(
-    "<div style='background:#003865;border-radius:8px;padding:18px 24px;"
-    "margin-bottom:20px'>"
-    "<div style='color:#fff;font-size:1.2rem;font-weight:800;"
-    "letter-spacing:0.01em'>⚙️ Facility Settings</div>"
-    "<div style='color:rgba(255,255,255,0.65);font-size:0.78rem;margin-top:3px'>"
-    "Configure your ED's location for neighbourhood context analysis</div>"
-    "</div>",
-    unsafe_allow_html=True,
-)
+st.markdown("### Facility Settings")
 
 # ── Form ──────────────────────────────────────────────────────────────────────
 st.markdown(

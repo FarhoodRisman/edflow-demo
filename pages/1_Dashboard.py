@@ -169,6 +169,11 @@ html, body, [class*="css"] {
 .stApp .block-container label:not([data-testid="stSidebar"] label) {
     color: #1a1a1a;
 }
+/* ── Hide Streamlit top toolbar ── */
+[data-testid="stHeader"],
+[data-testid="stToolbar"],
+#MainMenu { display: none !important; }
+.block-container { padding-top: 0.5rem !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -414,29 +419,13 @@ filter_pills = "".join(
 )
 
 st.markdown(
-    f"""
-    <div style='background:#003865;border-radius:8px;padding:18px 24px;
-                margin-bottom:20px;display:flex;align-items:center;
-                justify-content:space-between'>
-      <div>
-        <div style='color:#fff;font-size:1.25rem;font-weight:800;
-                    letter-spacing:0.01em;line-height:1.2'>
-          Emergency Department Performance Dashboard{demo_pill}
-        </div>
-        <div style='color:rgba(255,255,255,0.7);font-size:0.78rem;margin-top:4px'>
-          {h['date_min']} &nbsp;→&nbsp; {h['date_max']}
-          &nbsp;·&nbsp; <strong style='color:#ACD9E8'>{h['total_visits']:,} visits</strong>
-          &nbsp;·&nbsp; {h['date_range_days']} days
-        </div>
-      </div>
-      <div style='text-align:right'>
-        <div style='font-size:0.65rem;color:rgba(255,255,255,0.5);
-                    text-transform:uppercase;letter-spacing:0.06em;
-                    margin-bottom:5px'>Active Filters</div>
-        <div>{filter_pills}</div>
-      </div>
-    </div>
-    """,
+    f"<div style='display:flex;align-items:baseline;gap:16px;margin-bottom:8px'>"
+    f"<span style='font-size:1.1rem;font-weight:700;color:#003865'>"
+    f"ED Performance Dashboard{demo_pill}</span>"
+    f"<span style='font-size:0.8rem;color:#767676'>"
+    f"{h['date_min']} → {h['date_max']} &nbsp;·&nbsp; {h['total_visits']:,} visits"
+    f"&nbsp;·&nbsp; {h['date_range_days']} days</span>"
+    f"</div>",
     unsafe_allow_html=True,
 )
 
