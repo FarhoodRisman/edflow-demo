@@ -162,13 +162,6 @@ html, body, [class*="css"] {
 [data-testid="stAlert"] a {
     color: #1a1a1a !important;
 }
-/* Main body text colour (counters any dark-theme inheritance) */
-.stApp .block-container p,
-.stApp .block-container span,
-.stApp .block-container li,
-.stApp .block-container label:not([data-testid="stSidebar"] label) {
-    color: #1a1a1a;
-}
 /* ── Hide Streamlit top toolbar ── */
 [data-testid="stHeader"],
 [data-testid="stToolbar"],

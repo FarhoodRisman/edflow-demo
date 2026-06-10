@@ -32,22 +32,19 @@ html, body, [class*="css"] { font-family: "Segoe UI", Arial, sans-serif; }
 [data-testid="stSidebar"] * { color: #fff !important; }
 .stButton > button[kind="primary"] {
     background-color: #003865 !important;
+    color: #ffffff !important;
     border: none !important;
     font-weight: 700 !important;
 }
 .stButton > button[kind="primary"]:hover {
     background-color: #00497f !important;
+    color: #ffffff !important;
 }
 [data-testid="stAlert"] p,
 [data-testid="stAlert"] span,
 [data-testid="stAlert"] li,
 [data-testid="stAlert"] strong {
     color: #1a1a1a !important;
-}
-.stApp .block-container p,
-.stApp .block-container span,
-.stApp .block-container li {
-    color: #1a1a1a;
 }
 [data-testid="stHeader"],
 [data-testid="stToolbar"],
@@ -96,10 +93,14 @@ col1, col2, col3 = st.columns(3, gap="large")
 # ── Option 1 — Synthetic sample data ─────────────────────────────────────────
 with col1:
     with st.container(border=True):
-        st.markdown("**🧪 Synthetic Sample Data**")
-        st.write("Statistically modelled dataset — 4,500 visits over 91 days. "
-                 "All KPIs and charts fully populated. No upload needed.")
-        st.caption("Instant · No registration")
+        st.markdown(
+            "<p style='font-weight:700;font-size:15px;color:#003865;margin:0 0 6px'>🧪 Synthetic Sample Data</p>"
+            "<p style='font-size:13px;color:#374151;line-height:1.6;margin:0 0 8px'>"
+            "Statistically modelled dataset — 4,500 visits over 91 days. "
+            "All KPIs and charts fully populated. No upload needed.</p>"
+            "<p style='font-size:11px;color:#6b7280;margin:0 0 10px'>Instant · No registration</p>",
+            unsafe_allow_html=True,
+        )
         if st.button("▶  Load Synthetic Data", type="primary",
                      use_container_width=True, key="btn_synthetic"):
             with st.spinner("Generating sample dataset..."):
@@ -115,10 +116,14 @@ with col1:
 with col2:
     mimic_available = Path("data/mimic_demo/edstays.csv").exists()
     with st.container(border=True):
-        st.markdown("**🏥 MIMIC-IV-ED Research Data**")
-        st.write("Real de-identified ED data from Beth Israel Deaconess Medical Center "
-                 "(MIT). 222 visits in the demo subset.")
-        st.caption("✅ Ready" if mimic_available else "⚠️ Demo files not found")
+        st.markdown(
+            "<p style='font-weight:700;font-size:15px;color:#003865;margin:0 0 6px'>🏥 MIMIC-IV-ED Research Data</p>"
+            "<p style='font-size:13px;color:#374151;line-height:1.6;margin:0 0 8px'>"
+            "Real de-identified ED data from Beth Israel Deaconess Medical Center (MIT). "
+            "222 visits in the demo subset.</p>"
+            f"<p style='font-size:11px;color:#6b7280;margin:0 0 10px'>{'✅ Ready' if mimic_available else '⚠️ Demo files not found'}</p>",
+            unsafe_allow_html=True,
+        )
         if mimic_available:
             if st.button("▶  Load MIMIC-IV-ED Demo", type="primary",
                          use_container_width=True, key="btn_mimic"):
@@ -141,10 +146,14 @@ with col2:
 # ── Option 3 — Upload your own file ──────────────────────────────────────────
 with col3:
     with st.container(border=True):
-        st.markdown("**📁 Upload Your EDIS Data**")
-        st.write("Upload a 3-month export from Epic, Cerner, Meditech, or any EDIS. "
-                 "Column names are mapped automatically.")
-        st.caption("CSV · XLSX · XLS · up to 200 MB")
+        st.markdown(
+            "<p style='font-weight:700;font-size:15px;color:#003865;margin:0 0 6px'>📁 Upload Your EDIS Data</p>"
+            "<p style='font-size:13px;color:#374151;line-height:1.6;margin:0 0 8px'>"
+            "Upload a 3-month export from Epic, Cerner, Meditech, or any EDIS. "
+            "Column names are mapped automatically.</p>"
+            "<p style='font-size:11px;color:#6b7280;margin:0 0 10px'>CSV · XLSX · XLS · up to 200 MB</p>",
+            unsafe_allow_html=True,
+        )
         uploaded = st.file_uploader(
             "Drop your file here",
             type=["csv","xlsx","xls"],

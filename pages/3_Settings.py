@@ -31,10 +31,14 @@ html, body, [class*="css"] { font-family: "Segoe UI", Arial, sans-serif; }
 }
 .stButton > button[kind="primary"] {
     background-color: #003865 !important;
+    color: #ffffff !important;
     border: none !important;
     font-weight: 700 !important;
 }
-.stButton > button[kind="primary"]:hover { background-color: #00497f !important; }
+.stButton > button[kind="primary"]:hover {
+    background-color: #00497f !important;
+    color: #ffffff !important;
+}
 [data-testid="metric-container"] {
     background: #fff;
     border: 1px solid #e0e4ea;
@@ -53,11 +57,6 @@ html, body, [class*="css"] { font-family: "Segoe UI", Arial, sans-serif; }
 [data-testid="stAlert"] li,
 [data-testid="stAlert"] strong {
     color: #1a1a1a !important;
-}
-.stApp .block-container p,
-.stApp .block-container span,
-.stApp .block-container li {
-    color: #1a1a1a;
 }
 [data-testid="stHeader"],
 [data-testid="stToolbar"],
