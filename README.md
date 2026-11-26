@@ -1,6 +1,6 @@
 # 🏥 EDflow — Emergency Department Intelligence Platform
 
-> **Operational analytics for emergency departments — powered by real EDIS data.**
+> **A Python pipeline that turns messy emergency-department data exports into one clean, validated dataset and an interactive dashboard.**
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://edflow-demo.streamlit.app)
 
@@ -8,9 +8,9 @@
 
 ## What is EDflow?
 
-EDflow automates the descriptive analytics and operational benchmarking that typically takes consultants days to produce manually using Excel and simulation tools. Upload 3 months of EDIS records and get an instant, interactive dashboard covering all key ED performance metrics.
+EDflow automates the descriptive analytics and operational benchmarking that usually take days to produce by hand in Excel. Hospitals export emergency-department (EDIS) records with different column names, date formats and category codes; EDflow loads a CSV or Excel export, maps its columns to one canonical schema, standardizes and validates the values, writes a data-quality report, and computes the standard ED performance indicators in an interactive Streamlit dashboard.
 
-EDflow is built by an operations consultant with 15+ years of experience redesigning emergency departments using discrete-event simulation and data analytics.
+EDflow is a personal portfolio project by Farhood Rismanchian, Ph.D., an operations analytics researcher who has worked on emergency-department redesign with simulation and data analytics since 2014.
 
 ---
 
@@ -27,7 +27,7 @@ The demo includes three data options:
 
 ## Features
 
-### Free Tier — Descriptive Analytics
+### Implemented
 | Feature | Status |
 |---|---|
 | Intelligent column mapping (fuzzy match, 20+ EDIS formats) | ✅ Live |
@@ -42,15 +42,8 @@ The demo includes three data options:
 | Export to Excel and PDF | ✅ Live |
 | MIMIC-IV-ED integration (real research data) | ✅ Live |
 
-### Premium Tier — Simulation-Based Optimization
-| Feature | Status |
-|---|---|
-| Discrete-event simulation engine | 🔒 Premium |
-| Acute / urgent partitioning recommendations | 🔒 Premium |
-| Track and bed redesign | 🔒 Premium |
-| Staff schedule optimization | 🔒 Premium |
-| What-if scenario comparison | 🔒 Premium |
-| Projected LOS and LWBS improvement estimates | 🔒 Premium |
+### Planned
+Simulation-based what-if analysis (discrete-event simulation of patient flow, track and bed redesign, staffing scenarios). See [ROADMAP.md](ROADMAP.md).
 
 ---
 
@@ -98,11 +91,13 @@ edflow/
 ├── kpis.py            # KPI computation engine
 ├── occupancy.py       # Census, queue, and flow analysis
 ├── synthetic.py       # Realistic synthetic ED data generator
-└── mimic_loader.py    # MIMIC-IV-ED data loader
+├── mimic_loader.py    # MIMIC-IV-ED data loader
+└── context.py         # Neighbourhood context (OpenStreetMap, Statistics Canada API)
 
 pages/
 ├── 1_Dashboard.py     # Interactive analytics dashboard
-└── 2_Upload.py        # Data upload and column mapping UI
+├── 2_Upload.py        # Data upload and column mapping UI
+└── 3_Settings.py      # ED facility / location settings
 
 Home.py                # Entry point
 requirements.txt       # Python dependencies
@@ -118,11 +113,7 @@ See [ROADMAP.md](ROADMAP.md) for the full planned feature list and milestone tra
 
 ## About
 
-EDflow is a product of **Opsient** — operational intelligence tools for healthcare and supply chain.
-
-- 🌐 Website: [opsient.com](https://opsient.com) *(coming soon)*
-- 📧 Contact: [PLACEHOLDER@email.com]
-- 🔗 LinkedIn: [PLACEHOLDER]
+Built by **Farhood Rismanchian, Ph.D.** — [farhoodrisman.github.io](https://farhoodrisman.github.io/)
 
 ---
 
@@ -132,4 +123,4 @@ MIMIC-IV-ED demo data:
 > Johnson, A., Bulgarelli, L., Pollard, T., Horng, S., Celi, L. A., & Mark, R. (2023).
 > MIMIC-IV-ED (version 2.2). PhysioNet. https://doi.org/10.13026/5ntk-km72
 
-Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The MIMIC-IV-ED demo database is made available under the [Open Database License (ODbL) v1.0](https://opendatacommons.org/licenses/odbl/1-0/); see `data/mimic_demo/physionet.org/files/mimic-iv-ed-demo/2.2/LICENSE.txt`.
