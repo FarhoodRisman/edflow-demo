@@ -141,7 +141,7 @@ with col2:
                       use_container_width=True,
                       key="btn_mimic_disabled",
                       disabled=True)
-        st.caption("Johnson et al., PhysioNet 2023 · CC BY 4.0")
+        st.caption("Johnson et al., PhysioNet 2023 · ODbL 1.0")
 
 # ── Option 3 — Upload your own file ──────────────────────────────────────────
 with col3:

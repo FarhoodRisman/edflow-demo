@@ -64,6 +64,18 @@ html, body, [class*="css"] {
     background-color: #00497f !important;
     color: #fff !important;
 }
+[data-testid="stSidebar"] [data-baseweb="input"],
+[data-testid="stSidebar"] [data-baseweb="base-input"],
+[data-testid="stSidebar"] [data-baseweb="select"] > div,
+[data-testid="stSidebar"] [data-baseweb="select"] > div > div,
+[data-testid="stSidebar"] [data-testid="stDateInputField"],
+[data-testid="stSidebar"] [data-testid="stMultiSelect"] [role="group"] {
+    background-color: #00497f !important;
+    border-color: rgba(255,255,255,0.3) !important;
+}
+[data-testid="stSidebar"] input {
+    -webkit-text-fill-color: #fff !important;
+}
 [data-testid="stSidebar"] .stButton > button {
     background-color: rgba(255,255,255,0.15) !important;
     color: #fff !important;
