@@ -15,6 +15,7 @@ st.set_page_config(
     page_title="EDflow — Settings",
     page_icon="⚙️",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 st.markdown("""
@@ -58,9 +59,12 @@ html, body, [class*="css"] { font-family: "Segoe UI", Arial, sans-serif; }
 [data-testid="stAlert"] strong {
     color: #1a1a1a !important;
 }
-[data-testid="stHeader"],
-[data-testid="stToolbar"],
+[data-testid="stToolbarActions"],
+[data-testid="stMainMenu"],
+[data-testid="stAppDeployButton"],
 #MainMenu { display: none !important; }
+/* keep the header (it holds the sidebar open/close button) but make it invisible */
+[data-testid="stHeader"] { background: transparent !important; }
 .block-container { padding-top: 0.5rem !important; }
 </style>
 """, unsafe_allow_html=True)

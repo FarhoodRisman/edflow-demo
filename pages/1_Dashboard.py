@@ -27,7 +27,7 @@ def cached_occupancy(df_hash, df):
 def cached_context(postal_code, province, radius_km):
     return compute_context(postal_code, province, radius_km)
 
-st.set_page_config(page_title="EDflow — Dashboard", page_icon="🏥", layout="wide")
+st.set_page_config(page_title="EDflow — Dashboard", page_icon="🏥", layout="wide", initial_sidebar_state="expanded")
 
 # ── Global CSS (CIHI-inspired) ────────────────────────────────────────────────
 st.markdown("""
@@ -175,9 +175,12 @@ html, body, [class*="css"] {
     color: #1a1a1a !important;
 }
 /* ── Hide Streamlit top toolbar ── */
-[data-testid="stHeader"],
-[data-testid="stToolbar"],
+[data-testid="stToolbarActions"],
+[data-testid="stMainMenu"],
+[data-testid="stAppDeployButton"],
 #MainMenu { display: none !important; }
+/* keep the header (it holds the sidebar open/close button) but make it invisible */
+[data-testid="stHeader"] { background: transparent !important; }
 .block-container { padding-top: 0.5rem !important; }
 </style>
 """, unsafe_allow_html=True)
